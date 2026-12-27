@@ -930,22 +930,23 @@ function EntryForm({ section, item, onItem, hideTitle = false }: {section:Resume
       <ComboField label={t('Field of study')} listId="major-options" value={item.major} onChange={(v) => onItem({ major: v })} options={chineseLocale ? CHINA_MAJOR_OPTIONS : HOT_MAJOR_OPTIONS.en} hotOptions={majorSuggestions} placeholder={t('Enter or search for a field of study')} />
       <ComboField label={t('Degree')} listId="degree-options" value={item.degree} onChange={(v) => onItem({ degree: v })} options={degreeOptions} />
       <Field label={t('Location')} value={item.location} onChange={(v) => onItem({ location: v })} placeholder={t('Optional')} />
-      <div className="col-span-2">
+      <div className="sm:col-span-2">
         <PeriodPicker
           startDate={item.startDate ?? ''}
           endDate={item.endDate ?? ''}
           current={!!item.current}
+          currentLabel={t('Present (studying)')}
           onChange={({ startDate, endDate, current }) => onItem({ startDate, endDate, current, period: '' })}
         />
       </div>
-      <div className="col-span-2"><RichTextEditor label={t('Additional details')} value={getEducationBody(item)} onChange={(v) => onItem({ body: v, details: [] })} /></div>
+      <div className="sm:col-span-2"><RichTextEditor label={t('Additional details')} value={getEducationBody(item)} onChange={(v) => onItem({ body: v, details: [] })} /></div>
     </div>
   );
   if (kind === 'simpleList') return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       <Field label={t('Name')} value={item.title} onChange={(v) => onItem({ title: v })} />
       <Field label={t('Date / level')} value={item.meta} onChange={(v) => onItem({ meta: v })} />
-      <div className="col-span-2"><TextArea label={t('Description')} value={item.description} onChange={(v) => onItem({ description: v })} /></div>
+      <div className="sm:col-span-2"><TextArea label={t('Description')} value={item.description} onChange={(v) => onItem({ description: v })} /></div>
     </div>
   );
   if (kind === 'chips') return (
@@ -960,7 +961,7 @@ function EntryForm({ section, item, onItem, hideTitle = false }: {section:Resume
       <Field label={t('Role / title')} value={item.role} onChange={(v) => onItem({ role: v })} />
       <Field label={t('Department')} value={item.department} onChange={(v) => onItem({ department: v })} placeholder={t('Optional')} />
       <Field label={t('Work location')} value={item.location} onChange={(v) => onItem({ location: v })} />
-      <div className="col-span-2">
+      <div className="sm:col-span-2">
         <PeriodPicker
           startDate={item.startDate ?? ''}
           endDate={item.endDate ?? ''}
@@ -968,22 +969,23 @@ function EntryForm({ section, item, onItem, hideTitle = false }: {section:Resume
           onChange={({ startDate, endDate, current }) => onItem({ startDate, endDate, current, period: '' })}
         />
       </div>
-      <div className="col-span-2"><RichTextEditor label={t('Content')} value={getExperienceBody(item)} onChange={(v) => onItem({ body: v, bullets: [] })} /></div>
+      <div className="sm:col-span-2"><RichTextEditor label={t('Content')} value={getExperienceBody(item)} onChange={(v) => onItem({ body: v, bullets: [] })} /></div>
     </div>
   );
   if (section.type === 'project') return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       <Field label={t('Project name')} value={item.org} onChange={(v) => onItem({ org: v })} />
       <Field label={t('Project role')} value={item.role} onChange={(v) => onItem({ role: v })} />
-      <div className="col-span-2">
+      <div className="sm:col-span-2">
         <PeriodPicker
           startDate={item.startDate ?? ''}
           endDate={item.endDate ?? ''}
           current={!!item.current}
+          currentLabel={t('Present (in progress)')}
           onChange={({ startDate, endDate, current }) => onItem({ startDate, endDate, current, period: '' })}
         />
       </div>
-      <div className="col-span-2"><RichTextEditor label={t('Content')} value={getExperienceBody(item)} onChange={(v) => onItem({ body: v, bullets: [] })} /></div>
+      <div className="sm:col-span-2"><RichTextEditor label={t('Content')} value={getExperienceBody(item)} onChange={(v) => onItem({ body: v, bullets: [] })} /></div>
     </div>
   );
   return (
@@ -992,7 +994,7 @@ function EntryForm({ section, item, onItem, hideTitle = false }: {section:Resume
       <Field label={t('Position / role')} value={item.role} onChange={(v) => onItem({ role: v })} />
       <Field label={t('Dates')} value={item.period} onChange={(v) => onItem({ period: v })} />
       <Field label={t('Location')} value={item.location} onChange={(v) => onItem({ location: v })} />
-      <div className="col-span-2"><RichTextEditor label={t('Content')} value={getExperienceBody(item)} onChange={(v) => onItem({ body: v, bullets: [] })} /></div>
+      <div className="sm:col-span-2"><RichTextEditor label={t('Content')} value={getExperienceBody(item)} onChange={(v) => onItem({ body: v, bullets: [] })} /></div>
     </div>
   );
 }
@@ -1074,10 +1076,10 @@ function RichTextEditor({ label, value, onChange }: {label:string;value:string |
   };
   const paste = (e: React.ClipboardEvent<HTMLDivElement>) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); requestAnimationFrame(sync); };
   return (
-    <div className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <div className="relative rounded-md border border-zinc-200 bg-white">
-        <div className="flex items-center gap-0.5 border-b border-zinc-200 bg-muted/40 px-1.5 py-1">
+    <div className="editor-field min-w-0">
+      <span className="text-[11px] font-normal text-muted-foreground">{label}</span>
+      <div className="relative min-w-0 rounded-md border border-input bg-white">
+        <div className="flex flex-wrap items-center gap-0.5 border-b border-zinc-200 bg-muted/40 px-1.5 py-1">
           <button type="button" className="p-0.5 rounded hover:bg-muted text-muted-foreground" title={t('Bold')} onMouseDown={(e) => e.preventDefault()} onClick={() => fmt('bold')}><Bold size={13} /></button>
           <button type="button" className="p-0.5 rounded hover:bg-muted text-muted-foreground" title={t('Italic')} onMouseDown={(e) => e.preventDefault()} onClick={() => fmt('italic')}><Italic size={13} /></button>
           <button type="button" className="p-0.5 rounded hover:bg-muted text-muted-foreground" title={t('Underline')} onMouseDown={(e) => e.preventDefault()} onClick={() => fmt('underline')}><Underline size={13} /></button>
@@ -1089,7 +1091,7 @@ function RichTextEditor({ label, value, onChange }: {label:string;value:string |
           <span className="mx-1 h-4 w-px bg-zinc-200" />
           <button type="button" className="p-0.5 rounded hover:bg-muted text-muted-foreground" title={t('Clear formatting')} onMouseDown={(e) => e.preventDefault()} onClick={() => fmt('removeFormat')}><Eraser size={13} /></button>
         </div>
-        <div ref={editorRef} className="min-h-[104px] px-2.5 py-2 text-xs leading-relaxed text-foreground focus:outline-none" role="textbox" aria-label={label} contentEditable data-placeholder={t('Enter content')} suppressContentEditableWarning onInput={sync} onBlur={sync} onPaste={paste} />
+        <div ref={editorRef} className="min-h-[104px] min-w-0 break-words px-2.5 py-2 text-xs leading-relaxed text-foreground focus:outline-none" role="textbox" aria-label={label} contentEditable data-placeholder={t('Enter content')} suppressContentEditableWarning onInput={sync} onBlur={sync} onPaste={paste} />
       </div>
       {linkPopup && (
         <div data-history-native className="fixed inset-0 z-50" onClick={() => setLinkPopup(null)}>
@@ -1124,8 +1126,9 @@ function Field({ label, value, onChange, placeholder, disabled }: {label:string;
 
 function ComboField({ label, value, onChange, options, hotOptions = [], listId, placeholder, disabled }: {label:string;value:string | undefined;onChange:(value:string) => void;options:string[];hotOptions?:string[];listId:string;placeholder?:string;disabled?:boolean}) {
   const { t } = useTheme();
+  const id = useId();
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLLabelElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const query = String(value ?? '').trim().toLowerCase();
   const matchedOptions = buildComboOptions(options, query, hotOptions);
   const filteredOptions = matchedOptions.slice(0, COMBO_OPTION_LIMIT);
@@ -1135,17 +1138,25 @@ function ComboField({ label, value, onChange, options, hotOptions = [], listId, 
     const handlePointerDown = (event: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
     document.addEventListener('mousedown', handlePointerDown);
-    return () => document.removeEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [open]);
 
   return (
-    <label className="flex flex-col gap-1" ref={rootRef}>
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <div className="relative">
+    <div className="editor-field min-w-0" role="group" data-slot="field" data-disabled={disabled || undefined} ref={rootRef}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <div className="editor-combo relative w-full min-w-0">
         <input
+          id={id}
           data-list-id={listId}
-          className="rounded-md border border-zinc-200 bg-white px-2.5 py-2 text-xs text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 disabled:opacity-50 disabled:bg-muted"
+          className="w-full min-w-0 text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 disabled:opacity-50 disabled:bg-muted"
           aria-label={label}
           value={value ?? ''}
           onFocus={() => !disabled && setOpen(true)}
@@ -1187,22 +1198,23 @@ function ComboField({ label, value, onChange, options, hotOptions = [], listId, 
           </div>
         )}
       </div>
-    </label>
+    </div>
   );
 }
 
 function DateField({ label, value, onChange, disabled }: {label:string;value:string | undefined;onChange:(value:string) => void;disabled?:boolean}) {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <input type="month" className="rounded-md border border-zinc-200 bg-white px-2.5 py-2 text-xs text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 disabled:opacity-50 disabled:bg-muted" aria-label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value)} disabled={disabled} />
+    <label className="editor-field min-w-0">
+      <span className="text-[11px] font-normal text-muted-foreground">{label}</span>
+      <input type="month" className="w-full min-w-0 text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 disabled:opacity-50 disabled:bg-muted" aria-label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value)} disabled={disabled} />
     </label>
   );
 }
 
-function MonthPicker({ value, onChange, showCurrent, current, onCurrentChange }: {value:string | undefined;onChange:(value:string) => void;showCurrent?:boolean;current?:boolean;onCurrentChange?:(value:boolean) => void}) {
+function MonthPicker({ value, onChange, showCurrent, current, currentLabel, align = 'left', onCurrentChange }: {value:string | undefined;onChange:(value:string) => void;showCurrent?:boolean;current?:boolean;currentLabel?:string;align?:'left'|'right';onCurrentChange?:(value:boolean) => void}) {
   const { lang, t } = useTheme();
   const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const now = new Date();
   const [viewYear, setViewYear] = useState(() => {
     if (value) return parseInt(value.split('-')[0], 10);
@@ -1212,6 +1224,23 @@ function MonthPicker({ value, onChange, showCurrent, current, onCurrentChange }:
   const selectedYear = value ? parseInt(value.split('-')[0], 10) : null;
   const months = Array.from({ length: 12 }, (_, index) => new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : 'en', { month: 'short' }).format(new Date(2024, index, 1)));
 
+  useEffect(() => {
+    if (!open) return;
+    if (selectedYear && Number.isFinite(selectedYear)) setViewYear(selectedYear);
+    const handlePointerDown = (event: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open, selectedYear]);
+
   const pick = (m: number) => {
     onChange(`${viewYear}-${String(m).padStart(2, '0')}`);
     setOpen(false);
@@ -1220,10 +1249,10 @@ function MonthPicker({ value, onChange, showCurrent, current, onCurrentChange }:
   const displayValue = current ? t('Present') : (value ? (lang === 'zh' ? `${selectedYear}年${selectedMonth}月` : `${months[(selectedMonth || 1) - 1]} ${selectedYear}`) : '');
 
   return (
-    <div className="relative">
-      <button type="button" onClick={(e) => { e.stopPropagation(); setOpen(!open); }} className={cn(
-        "flex items-center gap-2 w-full rounded-md border px-2.5 py-2 text-xs text-left transition-colors",
-        open ? "border-primary ring-2 ring-primary/15" : "border-zinc-200 hover:border-zinc-300",
+    <div className="relative min-w-0" ref={rootRef}>
+      <button type="button" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }} className={cn(
+        "flex h-[37px] w-full min-w-0 items-center gap-2 rounded-md border bg-white px-2.5 py-2 text-left text-xs transition-colors",
+        open ? "border-primary ring-2 ring-primary/15" : "border-input hover:border-zinc-300",
         current && "text-primary font-medium",
         !current && !value && "text-muted-foreground"
       )}>
@@ -1231,7 +1260,10 @@ function MonthPicker({ value, onChange, showCurrent, current, onCurrentChange }:
         <span className="flex-1 truncate">{displayValue || t('Select date')}</span>
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-1 flex w-56 flex-col gap-2 rounded-lg border border-zinc-200 bg-white p-3 shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div className={cn(
+          "absolute top-full z-50 mt-1 flex w-56 max-w-[calc(100vw-3rem)] flex-col gap-2 rounded-lg border border-zinc-200 bg-white p-3 shadow-xl",
+          align === 'right' ? "right-0" : "left-0"
+        )} onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center justify-between">
             <button type="button" className="p-1 rounded hover:bg-muted" onClick={() => setViewYear((y) => y - 1)}><ChevronLeft size={14} /></button>
             <span className="text-xs font-semibold">{lang === 'zh' ? `${viewYear} 年` : viewYear}</span>
@@ -1256,7 +1288,7 @@ function MonthPicker({ value, onChange, showCurrent, current, onCurrentChange }:
               "w-full rounded-md border py-1.5 text-xs font-medium transition-colors",
               current ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted text-foreground"
             )}>
-              {t('Present (current)')}
+              {currentLabel || t('Present (current)')}
             </button>
           )}
         </div>
@@ -1265,19 +1297,19 @@ function MonthPicker({ value, onChange, showCurrent, current, onCurrentChange }:
   );
 }
 
-function PeriodPicker({ startDate, endDate, current, onChange }: {startDate:string | undefined;endDate:string | undefined;current?:boolean;onChange:(value:{startDate:string;endDate:string;current:boolean})=>void}) {
+function PeriodPicker({ startDate, endDate, current, currentLabel, onChange }: {startDate:string | undefined;endDate:string | undefined;current?:boolean;currentLabel?:string;onChange:(value:{startDate:string;endDate:string;current:boolean})=>void}) {
   const { t } = useTheme();
   const invalid = !current && startDate && endDate && startDate > endDate;
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1">
       <div className="grid grid-cols-2 gap-2">
-        <div className="flex flex-col gap-1">
-          <span className="text-xs text-muted-foreground">{t('Start date')}</span>
-          <MonthPicker value={startDate} onChange={(v) => onChange({ startDate: v, endDate: endDate || '', current: !!current })} />
+        <div className="editor-field min-w-0">
+          <span className="text-[11px] font-normal text-muted-foreground">{t('Start date')}</span>
+          <MonthPicker align="left" value={startDate} onChange={(v) => onChange({ startDate: v, endDate: endDate || '', current: !!current })} />
         </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-xs text-muted-foreground">{t('End date')}</span>
-          <MonthPicker value={endDate} onChange={(v) => onChange({ startDate: startDate || '', endDate: v, current: false })} showCurrent current={current} onCurrentChange={(c) => onChange({ startDate: startDate || '', endDate: '', current: c })} />
+        <div className="editor-field min-w-0">
+          <span className="text-[11px] font-normal text-muted-foreground">{t('End date')}</span>
+          <MonthPicker align="right" value={endDate} onChange={(v) => onChange({ startDate: startDate || '', endDate: v, current: false })} showCurrent current={current} currentLabel={currentLabel} onCurrentChange={(c) => onChange({ startDate: startDate || '', endDate: '', current: c })} />
         </div>
       </div>
       {invalid && <p className="text-[11px] text-red-500">{t('Start date cannot be after end date')}</p>}
@@ -1287,9 +1319,9 @@ function PeriodPicker({ startDate, endDate, current, onChange }: {startDate:stri
 
 function TextArea({ label, value, onChange }: {label:string;value:string | undefined;onChange:(value:string) => void}) {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <textarea className="min-h-[72px] resize-y rounded-md border border-zinc-200 bg-white px-2.5 py-2 text-xs text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15" aria-label={label} value={value ?? ''} rows={3} onChange={(e) => onChange(e.target.value)} />
+    <label className="editor-field min-w-0">
+      <span className="text-[11px] font-normal text-muted-foreground">{label}</span>
+      <textarea className="min-h-[72px] w-full min-w-0 resize-y rounded-md border border-input bg-white px-2.5 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15" aria-label={label} value={value ?? ''} rows={3} onChange={(e) => onChange(e.target.value)} />
     </label>
   );
 }

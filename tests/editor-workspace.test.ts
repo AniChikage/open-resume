@@ -12,6 +12,7 @@ import { createBackup, readBackup } from '../src/lib/resume-transfer.ts';
 import { buildResumeDocx } from '../src/lib/docx-export.ts';
 import { unzipSync, strFromU8 } from 'fflate';
 import { getPdfFontKey } from '../src/lib/pdf-fonts.ts';
+import { translate } from '../src/lib/i18n.ts';
 
 test('short trailing content gets a new page instead of being clipped past the previous page', () => {
   assert.deepEqual(paginateRanges(1050, 1000), [0, 1000, 1050]);
@@ -117,6 +118,9 @@ test('workspace labels and feedback are localized for all seven supported langua
   for (const lang of ['zh', 'zh-TW', 'ja', 'ko', 'fr', 'ru']) {
     for (const key of ['content', 'checkHelp', 'pdfHelp', 'preparing', 'linkHelp'] as const) assert.notEqual(workspaceText(lang, key), workspaceText('en', key));
     assert.ok(!workspaceText(lang, 'pages', { count: 3 }).includes('{count}'));
+    for (const key of ['Present', 'Present (current)', 'Present (studying)', 'Present (in progress)']) {
+      assert.notEqual(translate(lang, key), key, `${lang}/${key} should be translated`);
+    }
   }
 });
 
