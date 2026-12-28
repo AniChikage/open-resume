@@ -1,5 +1,6 @@
 import { SECTION_TEMPLATES, TEMPLATE_ACCENTS, TEMPLATE_VARIANTS, resolveResumeAvatar } from '../data.ts';
 import { getPaperSize } from '../lib/paper.ts';
+import { getItemPeriodLabel } from '../lib/period.ts';
 import { useTheme } from '../lib/theme.tsx';
 import { cn } from '../lib/utils.ts';
 import type * as React from 'react';
@@ -67,20 +68,6 @@ function getEducationBody(item: ResumeItemData) {
   return richLinesToHtml(item.details ?? []);
 }
 
-function formatPeriod(startDate: string | undefined, endDate: string | undefined, current: boolean | undefined, t: Translate = (message) => message) {
-  if (!startDate && !endDate && !current) return '';
-  const fmt = (d: string | undefined) => d ? d.replace('-', '.') : '';
-  const s = fmt(startDate);
-  const e = current ? t('Present') : fmt(endDate);
-  if (s && e) return `${s} – ${e}`;
-  return s || e;
-}
-
-function getItemPeriodLabel(item: ResumeItemData, t: Translate = message => message) {
-  if (item.startDate || item.endDate || item.current) return formatPeriod(item.startDate, item.endDate, item.current, t);
-  return item.period || '';
-}
-
 function getAgeLabel(birthday: string | undefined, t: Translate = (message, values) => `${values?.age} years old`) {
   const text = String(birthday ?? '').trim();
   if (!text) return '';
@@ -109,7 +96,7 @@ function getProfileInfoItems(profile: ResumeProfile, t: Translate) {
 }
 
 
-export function ResumePreview({ resume, settings, refNode, className, paperStyle, profileHeading = 'h1' }: {resume:Resume;settings:ResumeSettings;refNode?:React.Ref<HTMLElement>;className?:string;paperStyle?:React.CSSProperties;profileHeading?:'h1'|'h2'|'p'}) {
+export function ResumePreview({ resume, settings, refNode, className, paperStyle, profileHeading = 'h1', hideAvatar = false }: {resume:Resume;settings:ResumeSettings;refNode?:React.Ref<HTMLElement>;className?:string;paperStyle?:React.CSSProperties;profileHeading?:'h1'|'h2'|'p';hideAvatar?:boolean}) {
   const paper = getPaperSize(settings.paperSize);
   const accent = settings.accent ?? TEMPLATE_ACCENTS[settings.template];
   const templateVariant = TEMPLATE_VARIANTS[settings.template] ?? 'classic';
@@ -118,7 +105,7 @@ export function ResumePreview({ resume, settings, refNode, className, paperStyle
   return (
     <article data-paper-size={settings.paperSize || 'a4'} className={cn('resume-paper', `template-${templateVariant}`, settings.compact && 'compact', className)} style={{ ...style, ...paperStyle }} ref={refNode}>
       <ResumeBackground />
-      <ResumeHeader profile={resume.profile} template={templateVariant} profileHeading={profileHeading} />
+      <ResumeHeader profile={resume.profile} template={templateVariant} profileHeading={profileHeading} hideAvatar={hideAvatar} />
       <div className="resume-body">{visible.map((s) => <ResumeSection key={s.id} section={s} />)}</div>
     </article>
   );
@@ -136,15 +123,15 @@ function ResumeBackground() {
   );
 }
 
-function ResumeHeader({ profile, template, profileHeading }: {profile:ResumeProfile;template:string;profileHeading?:'h1'|'h2'|'p'}) {
+function ResumeHeader({ profile, template, profileHeading, hideAvatar = false }: {profile:ResumeProfile;template:string;profileHeading?:'h1'|'h2'|'p';hideAvatar?:boolean}) {
   const NameTag = profileHeading || 'h1';
   const { t } = useTheme();
-  const avatar = <img src={resolveResumeAvatar(profile.avatar)} alt={t('Profile photo')} crossOrigin="anonymous" />;
+  const avatar = hideAvatar ? null : <img src={resolveResumeAvatar(profile.avatar)} alt={t('Profile photo')} crossOrigin="anonymous" />;
   const profileInfo = getProfileInfoItems(profile, t);
   if (template === 'rose') {
     return (
       <header data-preview-target="profile" className="resume-header rose-header">
-        <div className="rose-photo">{avatar}</div>
+        {avatar ? <div className="rose-photo">{avatar}</div> : null}
         <div className="rose-banner">
           <NameTag className="resume-name">{profile.name || t('Name')}</NameTag>
           <div className="rose-info-grid">
@@ -168,7 +155,7 @@ function ResumeHeader({ profile, template, profileHeading }: {profile:ResumeProf
           <NameTag className="resume-name">{profile.name || t('Name')}</NameTag>
           <p>{[contactLine, profile.birthday, profile.status].filter(Boolean).join('\n')}</p>
         </div>
-        <div className="classic-photo">{avatar}</div>
+        {avatar ? <div className="classic-photo">{avatar}</div> : null}
       </header>
     );
   }
@@ -178,7 +165,7 @@ function ResumeHeader({ profile, template, profileHeading }: {profile:ResumeProf
         <NameTag className="resume-name">{profile.name || t('Name')}</NameTag>
         <p>{profileInfo.join(' | ')}</p>
       </div>
-      <div className="classic-photo">{avatar}</div>
+      {avatar ? <div className="classic-photo">{avatar}</div> : null}
     </header>
   );
 }

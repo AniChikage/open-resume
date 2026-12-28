@@ -27,7 +27,7 @@ export function AuthModal() {
     finally { setBusy(false); }
   }
   return <Dialog open={showAuthModal} onOpenChange={setShowAuthModal}>
-    <DialogContent closeLabel={t('Close')} className="sm:max-w-md">
+    <DialogContent closeLabel={t('Close')} className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
       <DialogHeader>
         <DialogTitle>{openText(lang, config?.demoLogin ? 'demoTitle' : 'privateTitle')}</DialogTitle>
         <DialogDescription>{openText(lang, 'workspace')}</DialogDescription>

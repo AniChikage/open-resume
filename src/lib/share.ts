@@ -100,7 +100,7 @@ export function buildShareDocument(resume: Resume, settings: ResumeSettings, { i
       city: includePersonal ? resume.profile.city : '',
       birthday: includePersonal ? resume.profile.birthday : '',
       status: includePersonal ? resume.profile.status : '',
-      avatar: resume.profile.avatar?.startsWith('data:') ? '' : (resume.profile.avatar || '')
+      avatar: ''
     },
     sections: resume.sections.filter(section => section.visible).map(section => ({
       id: section.id, type: section.type, label: section.label, visible: true,

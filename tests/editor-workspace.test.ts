@@ -13,6 +13,9 @@ import { buildResumeDocx } from '../src/lib/docx-export.ts';
 import { unzipSync, strFromU8 } from 'fflate';
 import { getPdfFontKey } from '../src/lib/pdf-fonts.ts';
 import { translate } from '../src/lib/i18n.ts';
+import { formatMonthValue, getItemPeriodLabel, getLocalizedMonths, parsePeriodText } from '../src/lib/period.ts';
+import { buildShareDocument } from '../src/lib/share.ts';
+import { transferText } from '../src/lib/transfer-copy.ts';
 
 test('short trailing content gets a new page instead of being clipped past the previous page', () => {
   assert.deepEqual(paginateRanges(1050, 1000), [0, 1000, 1050]);
@@ -121,7 +124,45 @@ test('workspace labels and feedback are localized for all seven supported langua
     for (const key of ['Present', 'Present (current)', 'Present (studying)', 'Present (in progress)']) {
       assert.notEqual(translate(lang, key), key, `${lang}/${key} should be translated`);
     }
+    for (const key of ['Use month picker', 'Previous year', 'Next year', 'Move section up', 'Move section down', 'Hide section', 'Show section', 'Delete section']) {
+      assert.notEqual(translate(lang, key), key, `${lang}/${key} should be translated`);
+    }
   }
+});
+
+test('period parsing preserves year-only ranges and recognizes ongoing tokens across all seven locales', () => {
+  assert.deepEqual(parsePeriodText('2022 - Present'), { startDate: '', endDate: '', current: false });
+  assert.deepEqual(parsePeriodText('2018 - 2022'), { startDate: '', endDate: '', current: false });
+  assert.equal(getItemPeriodLabel({ id: 'legacy', period: '2022 - Present', startDate: '', endDate: '', current: true }, () => 'Present'), '2022 - Present');
+  assert.deepEqual(parsePeriodText('2023.01 – 至今'), { startDate: '2023-01', endDate: '', current: true });
+  assert.deepEqual(parsePeriodText('2023-01 - Present'), { startDate: '2023-01', endDate: '', current: true });
+  assert.deepEqual(parsePeriodText('2023年1月 - 現在'), { startDate: '2023-01', endDate: '', current: true });
+  assert.deepEqual(parsePeriodText('2023.01 - 현재'), { startDate: '2023-01', endDate: '', current: true });
+  assert.deepEqual(parsePeriodText('2023.01 - Présent'), { startDate: '2023-01', endDate: '', current: true });
+  assert.deepEqual(parsePeriodText('2023.01 - По наст. время'), { startDate: '2023-01', endDate: '', current: true });
+  assert.deepEqual(parsePeriodText('2021.09 - 2025.06'), { startDate: '2021-09', endDate: '2025-06', current: false });
+  assert.deepEqual(parsePeriodText('2023.13 - 2024.02'), { startDate: '', endDate: '', current: false });
+  assert.equal(formatMonthValue('2024-09', 'ja'), '2024年9月');
+  assert.equal(formatMonthValue('2024-09', 'ko'), '2024년 9월');
+  assert.notEqual(getLocalizedMonths('ja')[0], getLocalizedMonths('en')[0]);
+  assert.notEqual(getLocalizedMonths('ru')[0], getLocalizedMonths('en')[0]);
+});
+
+test('share snapshots omit remote avatars and transfer copy covers all seven languages', () => {
+  const resume = buildResumeFromTemplate(RESUME_TEMPLATES[0]);
+  resume.profile.avatar = 'https://example.com/photo.png';
+  const shared = buildShareDocument(resume, DEFAULT_SETTINGS);
+  assert.equal(shared.resume.profile.avatar, '');
+  for (const lang of ['zh', 'zh-TW', 'ja', 'ko', 'fr', 'ru']) {
+    for (const key of ['import', 'backup', 'history', 'restoreVersion', 'word', 'pagesUnit'] as const) {
+      const value = transferText(lang, key);
+      assert.ok(value.trim().length > 0, `${lang}/${key}`);
+      if (lang !== 'fr' || key !== 'pagesUnit') {
+        assert.notEqual(value, transferText('en', key), `${lang}/${key} must not fall back to English`);
+      }
+    }
+  }
+  assert.equal(transferText('zh-TW', 'title'), '匯入履歷');
 });
 
 test('workspace backup and restore preserve the selected paper size', () => {

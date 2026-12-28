@@ -49,7 +49,7 @@ export default function SharedView({ encodedData }: {encodedData:string}) {
         <div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">{t('Read-only preview')}</span><LanguageMenu /></div>
       </header>
       <div className="mx-auto max-w-4xl px-3 pb-10 pt-4 sm:px-6">
-        <ResponsiveResumePreview resume={resume} settings={settings} />
+        <ResponsiveResumePreview resume={resume} settings={settings} hideAvatar />
       </div>
       <footer className="pb-8 text-center">
         <a href="#/" className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-4 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/30 hover:text-primary">

@@ -1,4 +1,5 @@
 import type { ResumeItem as ResumeItemData, ResumeProfile, Translate } from '../types.ts';
+export { formatPeriod, getItemPeriodLabel, parsePeriodText } from './period.ts';
 
 const escapeHtml = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
@@ -61,38 +62,6 @@ export function getEducationBody(item: ResumeItemData) {
   if (!isRichTextEmpty(body)) return body;
   return richLinesToHtml(item.details ?? []);
 }
-
-function formatPeriod(startDate: string | undefined, endDate: string | undefined, current: boolean | undefined, t: Translate = (message) => message) {
-  if (!startDate && !endDate && !current) return '';
-  const fmt = (d: string | undefined) => d ? d.replace('-', '.') : '';
-  const s = fmt(startDate);
-  const e = current ? t('Present') : fmt(endDate);
-  if (s && e) return `${s} – ${e}`;
-  return s || e;
-}
-
-export function parsePeriodText(period: string | undefined) {
-  const raw = String(period ?? '').trim();
-  if (!raw) return { startDate: '', endDate: '', current: false };
-  const matches = [...raw.matchAll(/(\d{4})(?:[.\-\/年]\s*(\d{1,2}))?/g)];
-  if (!matches.length) return { startDate: '', endDate: '', current: false };
-  const toMonthValue = (match: RegExpMatchArray | undefined, side: 'start'|'end') => {
-    const year = match?.[1];
-    if (!year) return '';
-    const month = match?.[2] ? String(Number(match[2])).padStart(2, '0') : (side === 'start' ? '01' : '12');
-    return `${year}-${month}`;
-  };
-  const current = /至今|现在|目前/.test(raw);
-  const startDate = toMonthValue(matches[0], 'start');
-  const endDate = current ? '' : toMonthValue(matches[1], 'end');
-  return { startDate, endDate, current };
-}
-
-export function getItemPeriodLabel(item: ResumeItemData, t: Translate = message => message) {
-  if (item.startDate || item.endDate || item.current) return formatPeriod(item.startDate, item.endDate, item.current, t);
-  return item.period || '';
-}
-
 
 export function getAgeLabel(birthday: string | undefined, t: Translate = (message, values) => `${values?.age} years old`) {
   const text = String(birthday ?? '').trim();

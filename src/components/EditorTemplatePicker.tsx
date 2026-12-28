@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import { memo,useEffect,useRef,useState } from 'react';
 import { RESUME_TEMPLATES,localizeTemplateTag } from '../data.ts';
+import { getPaperSize } from '../lib/paper.ts';
 import { useTheme } from '../lib/theme.tsx';
 import type { ResumePreview } from './ResumePreview.tsx';
 import type { Resume,ResumeSettings,ResumeTemplate,Setter } from '../types.ts';
@@ -21,16 +22,19 @@ const readRecent = () => {
 const Thumbnail = memo(function Thumbnail({ template, resume, settings, Preview }: PreviewCardProps) {
   const frame = useRef<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0.2);
+  const paper = getPaperSize(settings.paperSize);
+  const width = (paper.widthMm * 96) / 25.4;
+  const height = (paper.heightMm * 96) / 25.4;
   useEffect(() => {
     const node = frame.current;
     if (!node) return;
-    const observer = new ResizeObserver(() => setScale(node.clientWidth / 794));
+    const observer = new ResizeObserver(() => setScale(node.clientWidth / width));
     observer.observe(node);
     return () => observer.disconnect();
-  }, []);
-  return <div ref={frame} aria-hidden="true" className="pointer-events-none relative aspect-[210/297] overflow-hidden bg-white">
-    <div style={{ width: 794, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-      <Preview resume={resume} settings={{ ...settings, template: template.id, accent: template.accent }} paperStyle={{ width: 794, minHeight: 1123, borderRadius: 0, boxShadow: 'none' }} />
+  }, [width]);
+  return <div ref={frame} aria-hidden="true" className="pointer-events-none relative overflow-hidden bg-white" style={{ aspectRatio: `${paper.widthMm} / ${paper.heightMm}` }}>
+    <div style={{ width, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+      <Preview resume={resume} settings={{ ...settings, template: template.id, accent: template.accent }} paperStyle={{ width, minHeight: height, borderRadius: 0, boxShadow: 'none' }} />
     </div>
   </div>;
 });
@@ -116,21 +120,24 @@ export function EditorTemplatePicker({ resume, settings, onSettings, Preview }: 
 function FullPreview({ template, resume, settings, Preview }: PreviewCardProps) {
   const container = useRef<HTMLDivElement | null>(null);
   const content = useRef<HTMLDivElement | null>(null);
-  const [size, setSize] = useState({ scale: 0.5, height: 1123 });
-  useLayoutPreview(container, content, setSize);
+  const paper = getPaperSize(settings.paperSize);
+  const width = (paper.widthMm * 96) / 25.4;
+  const height = (paper.heightMm * 96) / 25.4;
+  const [size, setSize] = useState({ scale: 0.5, height });
+  useLayoutPreview(container, content, width, height, setSize);
   return <div ref={container} style={{ height: size.height * size.scale }}>
-    <div ref={content} style={{ width: 794, transform: `scale(${size.scale})`, transformOrigin: 'top left' }}>
-      <Preview resume={resume} settings={{ ...settings, template: template.id, accent: template.accent }} paperStyle={{ width: 794, minHeight: 1123, boxShadow: 'none', borderRadius: 0 }} />
+    <div ref={content} style={{ width, transform: `scale(${size.scale})`, transformOrigin: 'top left' }}>
+      <Preview resume={resume} settings={{ ...settings, template: template.id, accent: template.accent }} paperStyle={{ width, minHeight: height, boxShadow: 'none', borderRadius: 0 }} />
     </div>
   </div>;
 }
-function useLayoutPreview(container: React.RefObject<HTMLDivElement>, content: React.RefObject<HTMLDivElement>, setSize: React.Dispatch<React.SetStateAction<{scale:number;height:number}>>) {
+function useLayoutPreview(container: React.RefObject<HTMLDivElement>, content: React.RefObject<HTMLDivElement>, width: number, minHeight: number, setSize: React.Dispatch<React.SetStateAction<{scale:number;height:number}>>) {
   useEffect(() => {
     const root = container.current, body = content.current;
     if (!root || !body) return;
-    const update = () => setSize({ scale: root.clientWidth / 794, height: body.offsetHeight });
+    const update = () => setSize({ scale: root.clientWidth / width, height: Math.max(minHeight, body.offsetHeight) });
     const observer = new ResizeObserver(update);
     observer.observe(root); observer.observe(body); update();
     return () => observer.disconnect();
-  }, [container, content, setSize]);
+  }, [container, content, width, minHeight, setSize]);
 }

@@ -1,3 +1,5 @@
+import { toTraditional } from './traditionalize.ts';
+
 const en = {
   import: 'Import PDF / backup', backup: 'Back up all', title: 'Import a resume',
   intro: 'Choose a text PDF or JSON backup. PDF text is processed in your browser. Review it before creating an editable copy.',
@@ -24,6 +26,7 @@ const en = {
   backupCount: 'A workspace backup supports 1–100 resumes. For larger workspaces, back up individual resumes in the editor.',
   backupTooLarge: 'This workspace backup exceeds 25 MB. Back up individual resumes in the editor.',
   remaining: 'Remaining', reparse: 'Update detected sections', progress: 'Pages read',
+  pagesUnit: 'pages',
 } as const;
 const zh: Record<keyof typeof en, string> = {
   import: '导入 PDF / 备份', backup: '备份全部', title: '导入简历',
@@ -44,9 +47,101 @@ const zh: Record<keyof typeof en, string> = {
   passwordPdf: '这个 PDF 有密码保护，请解锁后再导入。', invalidBackup: '文件不是有效的简历备份，请使用 JustCV 或 Open Resume 导出的 JSON 文件。',
   unsupportedBackup: '暂不支持这个备份格式或版本。', backupCount: '工作空间备份支持 1–100 份简历，更多简历请在编辑器中分别备份。',
   backupTooLarge: '全部备份超过 25 MB，请在编辑器中分别备份简历。', remaining: '尚未完成', reparse: '更新识别结果', progress: '已读取页数',
+  pagesUnit: '页',
 };
+const ja: Record<keyof typeof en, string> = {
+  import: 'PDF / バックアップ読込', backup: 'すべてバックアップ', title: '履歴書をインポート',
+  intro: 'テキストPDFまたはJSONバックアップを選択してください。PDFはブラウザ内で解析され、確認後に編集用コピーを作成します。',
+  file: 'PDFまたはJSONファイル', choose: 'ファイルを選択', review: '読み込み内容を確認',
+  pdfNote: '抽出された項目と本文を確認してください。複雑なレイアウトはエディタで微調整が必要な場合があります。スキャンPDFはOCRが必要で未対応です。',
+  source: '抽出したテキスト', name: '氏名', email: 'メール', phone: '電話', headline: '希望職種', resumeTitle: '履歴書名',
+  create: '編集用コピーを作成', restore: '新しいコピーとして復元', cancel: 'キャンセル', close: '閉じる',
+  copies: '復元する履歴書', safe: '復元しても既存の履歴書は上書きされません。', sections: '検出されたセクション', reading: '読み込み中…', creating: '作成中…',
+  empty: 'バックアップする前に履歴書を作成してください。', done: 'インポートが完了しました。', failed: '履歴書を作成できませんでした。通信環境・ログイン状態・作成上限を確認して再試行してください。',
+  partial: '一部の履歴書は作成済みです。未完了分のみ下に残っており、再試行しても重複作成されません。',
+  history: '履歴バージョン', historyNote: 'このブラウザにアカウント別に自動保存され、最新30件を保持します。ブラウザ外に保管するにはJSONバックアップをダウンロードしてください。',
+  historyEmpty: '保存された履歴はまだありません。編集すると自動で記録されます。', restoreVersion: 'このバージョンを復元', downloadVersion: 'このバージョンを保存',
+  historyError: '履歴バージョンを利用できません。ブラウザのストレージ設定を確認し、JSONバックアップを保存してください。',
+  versionCount: '保存済みバージョン', restoreNote: '復元前に現在の内容も自動保存されます。エディタから元に戻すこともできます。', word: 'Word (.docx) を出力',
+  fileTooLarge: '25 MB未満のファイルを選択してください。', tooManyPages: '30ページ以下のPDFを選択してください。', tooMuchText: 'PDFのテキスト量が多すぎます（最大20万文字）。',
+  invalidPdf: 'このPDFを読み込めませんでした。再出力したPDFかJSONバックアップをお試しください。', noText: '読み取れるテキストが見つかりませんでした。スキャンPDFには先にOCRが必要です。',
+  passwordPdf: 'このPDFはパスワード保護されています。解除してから読み込んでください。', invalidBackup: '有効な履歴書バックアップではありません。JustCVまたはOpen ResumeのJSONを使用してください。',
+  unsupportedBackup: 'このバックアップ形式またはバージョンには対応していません。', backupCount: '一括バックアップは1〜100件まで対応しています。超える場合は個別に保存してください。',
+  backupTooLarge: '一括バックアップが25 MBを超えています。エディタから個別にバックアップしてください。', remaining: '残り', reparse: '検出セクションを更新', progress: '読み込みページ',
+  pagesUnit: 'ページ',
+};
+const ko: Record<keyof typeof en, string> = {
+  import: 'PDF / 백업 가져오기', backup: '전체 백업', title: '이력서 가져오기',
+  intro: '텍스트 PDF 또는 JSON 백업을 선택하세요. PDF는 브라우저에서 분석되며, 확인 후 편집용 사본을 만듭니다.',
+  file: 'PDF 또는 JSON 파일', choose: '파일 선택', review: '가져온 내용 확인',
+  pdfNote: '추출된 항목과 본문을 확인하세요. 복잡한 레이아웃은 편집기에서 조정이 필요할 수 있으며, 스캔 PDF는 OCR이 필요합니다.',
+  source: '추출된 텍스트', name: '이름', email: '이메일', phone: '전화번호', headline: '희망 직무', resumeTitle: '이력서 이름',
+  create: '편집용 사본 만들기', restore: '새 사본으로 복원', cancel: '취소', close: '닫기',
+  copies: '복원할 이력서', safe: '복원은 새 사본을 만들며 기존 이력서는 유지됩니다.', sections: '감지된 섹션', reading: '파일 읽는 중…', creating: '생성 중…',
+  empty: '백업하기 전에 먼저 이력서를 만드세요.', done: '가져오기가 완료되었습니다.', failed: '이력서를 만들지 못했습니다. 연결, 로그인 상태 및 한도를 확인 후 다시 시도하세요.',
+  partial: '일부 사본이 생성되었습니다. 남은 이력서만 아래에 표시되며 다시 시도해도 중복 생성되지 않습니다.',
+  history: '버전 기록', historyNote: '이 브라우저에 계정별로 자동 스냅샷이 저장되며 최근 30개를 유지합니다. 외부 보관은 JSON 백업을 다운로드하세요.',
+  historyEmpty: '아직 이전 버전이 없습니다. 편집 시 자동으로 저장됩니다.', restoreVersion: '이 버전 복원', downloadVersion: '이 버전 백업',
+  historyError: '버전 기록을 사용할 수 없습니다. 브라우저 저장소를 확인하고 JSON 백업을 다운로드하세요.',
+  versionCount: '저장된 버전', restoreNote: '복원 전 현재 내용이 버전으로 저장되며 편집기에서 실행 취소할 수 있습니다.', word: 'Word (.docx) 내보내기',
+  fileTooLarge: '25 MB보다 작은 파일을 선택하세요.', tooManyPages: '30페이지 이하의 PDF를 선택하세요.', tooMuchText: 'PDF 텍스트가 너무 깁니다(최대 200,000자).',
+  invalidPdf: '이 PDF를 읽을 수 없습니다. 새 PDF를 내보내거나 JSON 백업을 사용하세요.', noText: '읽을 수 있는 텍스트를 찾지 못했습니다. 스캔 PDF는 먼저 OCR이 필요합니다.',
+  passwordPdf: '비밀번호로 보호된 PDF입니다. 잠금을 해제한 뒤 다시 가져오세요.', invalidBackup: '올바른 이력서 백업이 아닙니다. JustCV 또는 Open Resume JSON을 사용하세요.',
+  unsupportedBackup: '지원하지 않는 백업 형식 또는 버전입니다.', backupCount: '전체 백업은 1~100개의 이력서를 지원합니다. 더 많으면 편집기에서 개별 백업하세요.',
+  backupTooLarge: '전체 백업이 25 MB를 초과합니다. 편집기에서 개별 백업하세요.', remaining: '남음', reparse: '감지된 섹션 업데이트', progress: '읽은 페이지',
+  pagesUnit: '페이지',
+};
+const fr: Record<keyof typeof en, string> = {
+  import: 'Importer PDF / sauvegarde', backup: 'Tout sauvegarder', title: 'Importer un CV',
+  intro: 'Choisissez un PDF texte ou une sauvegarde JSON. Le PDF est analysé dans votre navigateur avant de créer une copie modifiable.',
+  file: 'Fichier PDF ou JSON', choose: 'Choisir un fichier', review: 'Vérifier le contenu importé',
+  pdfNote: 'Vérifiez les champs et le texte détectés. Les mises en page complexes peuvent nécessiter des ajustements. Les PDF scannés nécessitent un OCR.',
+  source: 'Texte extrait', name: 'Nom', email: 'E-mail', phone: 'Téléphone', headline: 'Poste visé', resumeTitle: 'Nom du CV',
+  create: 'Créer une copie modifiable', restore: 'Restaurer en nouvelles copies', cancel: 'Annuler', close: 'Fermer',
+  copies: 'CV à restaurer', safe: 'La restauration crée de nouvelles copies sans modifier vos CV existants.', sections: 'Sections détectées', reading: 'Lecture du fichier…', creating: 'Création…',
+  empty: 'Créez un CV avant de lancer une sauvegarde.', done: 'Importation terminée.', failed: 'Impossible de créer le CV. Vérifiez votre connexion, votre session et la limite de votre compte.',
+  partial: 'Certaines copies ont été créées. Seuls les CV restants sont listés ci-dessous ; réessayer ne crée pas de doublons.',
+  history: 'Historique des versions', historyNote: 'Instantanés automatiques enregistrés dans ce navigateur par compte (30 derniers conservés). Téléchargez un JSON pour une sauvegarde externe.',
+  historyEmpty: 'Aucune version antérieure pour le moment. Les modifications sont enregistrées automatiquement.', restoreVersion: 'Restaurer cette version', downloadVersion: 'Sauvegarder cette version',
+  historyError: 'Historique indisponible. Vérifiez le stockage du navigateur et téléchargez une sauvegarde JSON.',
+  versionCount: 'Versions enregistrées', restoreNote: 'Votre contenu actuel est sauvegardé avant la restauration et reste annulable dans l’éditeur.', word: 'Exporter Word (.docx)',
+  fileTooLarge: 'Choisissez un fichier de moins de 25 Mo.', tooManyPages: 'Choisissez un PDF de 30 pages maximum.', tooMuchText: 'Ce PDF contient trop de texte (200 000 caractères maximum).',
+  invalidPdf: 'Impossible de lire ce PDF. Essayez un nouveau PDF ou une sauvegarde JSON.', noText: 'Aucun texte lisible trouvé. Les PDF scannés nécessitent d’abord un OCR.',
+  passwordPdf: 'Ce PDF est protégé par mot de passe. Déverrouillez-le avant de l’importer.', invalidBackup: 'Sauvegarde invalide. Utilisez un fichier JSON exporté par JustCV ou Open Resume.',
+  unsupportedBackup: 'Format ou version de sauvegarde non pris en charge.', backupCount: 'Une sauvegarde globale prend en charge 1 à 100 CV. Sauvegardez individuellement dans l’éditeur au-delà.',
+  backupTooLarge: 'Cette sauvegarde dépasse 25 Mo. Sauvegardez chaque CV depuis l’éditeur.', remaining: 'Restants', reparse: 'Mettre à jour les sections', progress: 'Pages lues',
+  pagesUnit: 'pages',
+};
+const ru: Record<keyof typeof en, string> = {
+  import: 'Импорт PDF / копии', backup: 'Сохранить всё', title: 'Импорт резюме',
+  intro: 'Выберите текстовый PDF или резервную копию JSON. PDF разбирается в браузере; проверьте данные перед созданием копии.',
+  file: 'Файл PDF или JSON', choose: 'Выбрать файл', review: 'Проверка импортированных данных',
+  pdfNote: 'Проверьте распознанные поля и текст. Сложная вёрстка может потребовать правки в редакторе. Сканированные PDF требуют OCR.',
+  source: 'Извлечённый текст', name: 'Имя', email: 'Эл. почта', phone: 'Телефон', headline: 'Должность', resumeTitle: 'Название резюме',
+  create: 'Создать редактируемую копию', restore: 'Восстановить как новые копии', cancel: 'Отмена', close: 'Закрыть',
+  copies: 'Резюме для восстановления', safe: 'Восстановление создаёт новые копии и не затрагивает существующие резюме.', sections: 'Найденные разделы', reading: 'Чтение файла…', creating: 'Создание…',
+  empty: 'Сначала создайте резюме перед резервным копированием.', done: 'Импорт завершён.', failed: 'Не удалось создать резюме. Проверьте соединение, вход в аккаунт и лимит резюме.',
+  partial: 'Часть копий уже создана. Ниже остались только незавершённые; повторная попытка не создаст дубликатов.',
+  history: 'История версий', historyNote: 'Автоснимки хранятся в этом браузере отдельно для каждого аккаунта (до 30 версий). Для внешней копии скачайте JSON.',
+  historyEmpty: 'Предыдущих версий пока нет. Изменения сохраняются автоматически.', restoreVersion: 'Восстановить эту версию', downloadVersion: 'Сохранить эту версию',
+  historyError: 'История версий недоступна. Проверьте хранилище браузера и скачайте резервную копию JSON.',
+  versionCount: 'Сохранённые версии', restoreNote: 'Текущий текст сохраняется перед восстановлением, и действие можно отменить в редакторе.', word: 'Экспорт Word (.docx)',
+  fileTooLarge: 'Выберите файл меньше 25 МБ.', tooManyPages: 'Выберите PDF не более 30 страниц.', tooMuchText: 'В PDF слишком много текста (максимум 200 000 символов).',
+  invalidPdf: 'Не удалось прочитать PDF. Попробуйте другой PDF или резервную копию JSON.', noText: 'Читаемый текст не найден. Для сканов сначала требуется OCR.',
+  passwordPdf: 'PDF защищён паролем. Снимите защиту перед импортом.', invalidBackup: 'Некорректная резервная копия. Используйте JSON из JustCV или Open Resume.',
+  unsupportedBackup: 'Этот формат или версия резервной копии не поддерживается.', backupCount: 'Общая копия поддерживает от 1 до 100 резюме. Большее число сохраняйте по одному в редакторе.',
+  backupTooLarge: 'Размер общей копии превышает 25 МБ. Сохраняйте резюме по одному в редакторе.', remaining: 'Осталось', reparse: 'Обновить разделы', progress: 'Прочитано страниц',
+  pagesUnit: 'стр.',
+};
+const dictionaries: Record<string, Record<keyof typeof en, string>> = { en, zh, ja, ko, fr, ru };
 export function transferText(lang: string, key: keyof typeof en) {
-  return lang.startsWith('zh') ? zh[key] : en[key];
+  if (lang === 'zh-TW') {
+    return toTraditional(zh[key] ?? en[key])
+      .replace(/簡歷/g, '履歷')
+      .replace(/導入/g, '匯入')
+      .replace(/模塊/g, '模組');
+  }
+  return dictionaries[lang]?.[key] ?? en[key];
 }
 export function transferError(lang: string, error: unknown) {
   const key = error instanceof Error ? error.message : '';

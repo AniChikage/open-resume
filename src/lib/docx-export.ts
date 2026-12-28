@@ -1,4 +1,5 @@
 import { getPaperSize } from './paper.ts';
+import { getItemPeriodLabel, getPresentLabel } from './period.ts';
 import { BorderStyle, Document, ExternalHyperlink, HeadingLevel, ImageRun, Packer, Paragraph, TextRun, UnderlineType } from 'docx';
 import type { ParagraphChild } from 'docx';
 import type { EditorDocument, ResumeItem } from '../types.ts';
@@ -52,7 +53,7 @@ export function richTextParagraphs(html: string): Paragraph[] {
 function itemParagraphs(item: ResumeItem, type: string, present: string) {
   const paragraphs: Paragraph[] = [];
   const title = type === 'education' ? item.school : item.org || item.title;
-  const period = item.startDate || item.endDate || item.current ? [item.startDate, item.current ? present : item.endDate].filter(Boolean).join(' – ') : item.period;
+  const period = getItemPeriodLabel(item, () => present);
   if (title || period || item.meta) paragraphs.push(new Paragraph({ children: [new TextRun({ text: title || '', bold: true }), new TextRun({ text: [period, item.meta].filter(Boolean).map((part) => `  |  ${part}`).join('') })], keepNext: true, spacing: { before: 100, after: 60 } }));
   const meta = [item.role, item.department, item.major, item.degree, item.location].filter(Boolean).join(' · ');
   if (meta) paragraphs.push(new Paragraph({ text: meta, keepNext: true, spacing: { after: 80 } }));
@@ -80,7 +81,7 @@ export async function buildResumeDocx({ resume, settings }: EditorDocument, lang
   if (contact) children.push(new Paragraph({ text: contact, spacing: { after: 180 } }));
   for (const section of resume.sections.filter((entry) => entry.visible && entry.items.length)) {
     children.push(new Paragraph({ text: section.label, heading: HeadingLevel.HEADING_1, keepNext: true, spacing: { before: 220, after: 120 }, border: { bottom: { color: accent, style: BorderStyle.SINGLE, size: 5, space: 6 } } }));
-    for (const item of section.items) children.push(...itemParagraphs(item, section.type, lang.startsWith('zh') ? '至今' : 'Present'));
+    for (const item of section.items) children.push(...itemParagraphs(item, section.type, getPresentLabel(lang)));
   }
   const document = new Document({ title: resume.title, creator: 'Resume Builder', description: 'Editable resume',
     styles: { default: {

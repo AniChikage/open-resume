@@ -92,7 +92,7 @@ export default function WorkspaceTransfer({ resumes, onImported, backupOnly = fa
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl" closeLabel={copy('close')} showCloseButton={busy !== 'creating'}>
         <DialogHeader><DialogTitle>{backupOnly ? t('Import JSON backup') : copy('title')}</DialogTitle><DialogDescription>{copy('intro')}</DialogDescription></DialogHeader>
         <FieldGroup>
-          <Field><FieldLabel htmlFor="resume-import-file">{copy('file')}</FieldLabel><Input id="resume-import-file" type="file" accept={backupOnly ? ".json,application/json" : ".pdf,.json,application/pdf,application/json"} disabled={!!busy} onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = ''; }} /><FieldDescription>{backupOnly ? 'JSON · 25 MB' : `PDF / JSON · 25 MB · PDF ≤ 30 ${lang.startsWith('zh') ? '页' : 'pages'}`}</FieldDescription></Field>
+          <Field><FieldLabel htmlFor="resume-import-file">{copy('file')}</FieldLabel><Input id="resume-import-file" type="file" accept={backupOnly ? ".json,application/json" : ".pdf,.json,application/pdf,application/json"} disabled={!!busy} onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = ''; }} /><FieldDescription>{backupOnly ? 'JSON · 25 MB' : `PDF / JSON · 25 MB · PDF ≤ 30 ${copy('pagesUnit')}`}</FieldDescription></Field>
           {busy && <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" />{copy(busy)} {progress && <span>{copy('progress')}: {progress}</span>}</p>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}

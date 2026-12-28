@@ -1,4 +1,5 @@
 import { ResumePreview } from '../components/ResumePreview.tsx';
+import { Popover } from '@base-ui/react/popover';
 import {
 BadgeCheck,Bold,BriefcaseBusiness,Calendar,CheckCircle2,ChevronDown,ChevronLeft,ChevronRight,
 CircleAlert,
@@ -25,6 +26,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { transferText } from '../lib/transfer-copy.ts';
 import { Badge } from '../components/ui/badge.tsx';
 import { Button } from '../components/ui/button.tsx';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog.tsx';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../components/ui/sheet.tsx';
 import { Skeleton } from '../components/ui/skeleton.tsx';
 import { Field as FormField, FieldGroup, FieldLabel } from '../components/ui/field.tsx';
 import { visualText } from '../lib/visual-copy.ts';
@@ -36,6 +39,7 @@ RESUME_TEMPLATES,SECTION_TEMPLATES
 } from '../data.ts';
 import { CHINA_MAJOR_OPTIONS,CHINA_SCHOOL_OPTIONS } from '../lib/education-options.ts';
 import { navigate } from '../lib/router.ts';
+import { formatMonthValue, formatYearHeading, getItemPeriodLabel, getLocalizedMonths, parsePeriodText } from '../lib/period.ts';
 import { generateShareUrl } from '../lib/share.ts';
 import { getResume,saveResume } from '../lib/storage.ts';
 import { useTheme } from '../lib/theme.tsx';
@@ -193,37 +197,6 @@ function getEducationBody(item: ResumeItemData) {
   return richLinesToHtml(item.details ?? []);
 }
 
-function formatPeriod(startDate: string | undefined, endDate: string | undefined, current: boolean | undefined, t: Translate = (message) => message) {
-  if (!startDate && !endDate && !current) return '';
-  const fmt = (d: string | undefined) => d ? d.replace('-', '.') : '';
-  const s = fmt(startDate);
-  const e = current ? t('Present') : fmt(endDate);
-  if (s && e) return `${s} – ${e}`;
-  return s || e;
-}
-
-function parsePeriodText(period: string | undefined) {
-  const raw = String(period ?? '').trim();
-  if (!raw) return { startDate: '', endDate: '', current: false };
-  const matches = [...raw.matchAll(/(\d{4})(?:[.\-\/年]\s*(\d{1,2}))?/g)];
-  if (!matches.length) return { startDate: '', endDate: '', current: false };
-  const toMonthValue = (match: RegExpMatchArray | undefined, side: 'start'|'end') => {
-    const year = match?.[1];
-    if (!year) return '';
-    const month = match?.[2] ? String(Number(match[2])).padStart(2, '0') : (side === 'start' ? '01' : '12');
-    return `${year}-${month}`;
-  };
-  const current = /至今|现在|目前/.test(raw);
-  const startDate = toMonthValue(matches[0], 'start');
-  const endDate = current ? '' : toMonthValue(matches[1], 'end');
-  return { startDate, endDate, current };
-}
-
-function getItemPeriodLabel(item: ResumeItemData, t: Translate = message => message) {
-  if (item.startDate || item.endDate || item.current) return formatPeriod(item.startDate, item.endDate, item.current, t);
-  return item.period || '';
-}
-
 function normalizeResumeShape(input: Resume) {
   const next = clone(input);
   next.profile = next.profile ?? {};
@@ -246,23 +219,28 @@ function normalizeItemShape(type: SectionType, item: ResumeItemData) {
   const tpl = SECTION_TEMPLATES[type] ?? SECTION_TEMPLATES.custom;
   const base = tpl.item();
   const next = { ...base, ...item, id: item?.id || base.id };
-  const periodFields = (next.startDate || next.endDate || next.current)
-    ? { startDate: next.startDate || '', endDate: next.endDate || '', current: !!next.current }
-    : parsePeriodText(next.period);
+  const usesMonthPicker = type === 'education' || type === 'work' || type === 'project';
+  const periodFields = usesMonthPicker
+    ? ((next.startDate || next.endDate || next.current)
+      ? { startDate: next.startDate || '', endDate: next.endDate || '', current: !!next.current }
+      : parsePeriodText(next.period))
+    : null;
 
   if (tpl.kind === 'education') {
-    next.startDate = periodFields.startDate;
-    next.endDate = periodFields.endDate;
-    next.current = periodFields.current;
+    next.startDate = periodFields!.startDate;
+    next.endDate = periodFields!.endDate;
+    next.current = periodFields!.current;
     next.details = Array.isArray(next.details) ? next.details : normalizeLines(next.details ?? '');
     next.body = next.body ?? '';
     return next;
   }
 
   if (tpl.kind === 'experience') {
-    next.startDate = periodFields.startDate;
-    next.endDate = periodFields.endDate;
-    next.current = periodFields.current;
+    if (periodFields) {
+      next.startDate = periodFields.startDate;
+      next.endDate = periodFields.endDate;
+      next.current = periodFields.current;
+    }
     next.bullets = Array.isArray(next.bullets) ? next.bullets : normalizeLines(next.bullets ?? '');
     next.body = next.body ?? '';
   }
@@ -646,7 +624,7 @@ export default function Editor({ resumeId }: {resumeId:string}) {
       <main className="grid min-h-0 min-w-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[400px_minmax(0,1fr)]">
         <div id="editor-workspace-panel" role="tabpanel" aria-labelledby={`editor-tab-${activeView}`} className={cn('editor-workspace light-panel min-h-0 min-w-0 border-r border-border bg-card', previewOnly ? 'hidden lg:block' : 'block')}>
           {activeView === 'template' ? <TemplateStylePanel resume={resume} settings={settings} onSettings={setSettings} />
-            : activeView === 'check' ? <ResumeCheckPanel resume={resume} onLocate={locateFromPreview} onAddSection={type => { const section = resume.sections.find(value => value.type === type); if (section) { updateSection(section.id, { visible: true }); locateFromPreview(section.items[0]?.id || addItem(section)); } else locateFromPreview(addSection(type)); }} />
+            : activeView === 'check' ? <ResumeCheckPanel resume={resume} onLocate={locateFromPreview} onTailor={() => openTailor()} onAddSection={type => { const section = resume.sections.find(value => value.type === type); if (section) { updateSection(section.id, { visible: true }); locateFromPreview(section.items[0]?.id || addItem(section)); } else locateFromPreview(addSection(type)); }} />
             : activeView === 'share' ? <ResumeSharePanel key={pdfKey} url={shareUrl} onShare={handleShare} onExport={handleExport} isExporting={isExporting} />
             : <EditorPanel resume={resume} activeItemId={activeItemId} onProfile={updateProfile} onAvatar={handleAvatar} onSection={updateSection} onItem={updateItem} onAddItem={section => locateFromPreview(addItem(section))} onAddSection={type => locateFromPreview(addSection(type))} onDeleteSection={deleteSection} onDeleteItem={deleteItem} onMoveSection={moveSection} onActiveItem={setActiveItemId} onCheck={handleCheck} />}
         </div>
@@ -655,7 +633,7 @@ export default function Editor({ resumeId }: {resumeId:string}) {
           <PdfResumePreview snapshot={pdfPreview.snapshot} pending={pdfPreview.pending} error={pdfPreview.error} onRetry={pdfPreview.retry} activeItemId={activeItemId} onLocate={locateFromPreview} className={previewOnly ? 'flex' : 'hidden lg:flex'} />
         </Suspense>
       </main>
-      {managerOpen && <ModuleManager resume={resume} onClose={() => setManagerOpen(false)} onAddSection={addSection} onSection={updateSection} onMoveSection={moveSection} onDeleteSection={deleteSection} />}
+      <ModuleManager open={managerOpen} resume={resume} onOpenChange={setManagerOpen} onAddSection={addSection} onSection={updateSection} onMoveSection={moveSection} onDeleteSection={deleteSection} />
       <ResumeHistory resumeId={resumeId} document={history.getSnapshot().present as EditorDocument} onRestore={document => history.commit(document)} open={browserHistoryOpen} onOpenChange={setBrowserHistoryOpen} showTrigger={false} />
       <Suspense fallback={<Skeleton className="fixed right-4 top-20 h-20 w-64" />}>
         {versionsOpen && <VersionHistoryDialog resumeId={resumeId} document={history.getSnapshot().present as EditorDocument} onClose={() => setVersionsOpen(false)} beforeRestore={() => autosave.flush()} onRestored={id => navigate(`/editor/${id}`)} />}
@@ -935,8 +913,9 @@ function EntryForm({ section, item, onItem, hideTitle = false }: {section:Resume
           startDate={item.startDate ?? ''}
           endDate={item.endDate ?? ''}
           current={!!item.current}
+          period={item.period ?? ''}
           currentLabel={t('Present (studying)')}
-          onChange={({ startDate, endDate, current }) => onItem({ startDate, endDate, current, period: '' })}
+          onChange={({ startDate, endDate, current, period }) => onItem({ startDate, endDate, current, period: period ?? '' })}
         />
       </div>
       <div className="sm:col-span-2"><RichTextEditor label={t('Additional details')} value={getEducationBody(item)} onChange={(v) => onItem({ body: v, details: [] })} /></div>
@@ -952,7 +931,7 @@ function EntryForm({ section, item, onItem, hideTitle = false }: {section:Resume
   if (kind === 'chips') return (
     <div className="flex flex-col gap-2">
       <Field label={t('Title')} value={item.title} onChange={(v) => onItem({ title: v })} />
-      <TextArea label={t('Skills, one per line')} value={(item.values ?? []).join('\n')} onChange={(v) => onItem({ values: normalizeLines(v) })} />
+      <SkillsTextArea label={t('Skills, one per line')} itemKey={item.id} values={item.values} onChange={(values) => onItem({ values })} />
     </div>
   );
   if (section.type === 'work') return (
@@ -966,7 +945,8 @@ function EntryForm({ section, item, onItem, hideTitle = false }: {section:Resume
           startDate={item.startDate ?? ''}
           endDate={item.endDate ?? ''}
           current={!!item.current}
-          onChange={({ startDate, endDate, current }) => onItem({ startDate, endDate, current, period: '' })}
+          period={item.period ?? ''}
+          onChange={({ startDate, endDate, current, period }) => onItem({ startDate, endDate, current, period: period ?? '' })}
         />
       </div>
       <div className="sm:col-span-2"><RichTextEditor label={t('Content')} value={getExperienceBody(item)} onChange={(v) => onItem({ body: v, bullets: [] })} /></div>
@@ -981,8 +961,9 @@ function EntryForm({ section, item, onItem, hideTitle = false }: {section:Resume
           startDate={item.startDate ?? ''}
           endDate={item.endDate ?? ''}
           current={!!item.current}
+          period={item.period ?? ''}
           currentLabel={t('Present (in progress)')}
-          onChange={({ startDate, endDate, current }) => onItem({ startDate, endDate, current, period: '' })}
+          onChange={({ startDate, endDate, current, period }) => onItem({ startDate, endDate, current, period: period ?? '' })}
         />
       </div>
       <div className="sm:col-span-2"><RichTextEditor label={t('Content')} value={getExperienceBody(item)} onChange={(v) => onItem({ body: v, bullets: [] })} /></div>
@@ -992,7 +973,7 @@ function EntryForm({ section, item, onItem, hideTitle = false }: {section:Resume
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       <Field label={t('Organization / company')} value={item.org} onChange={(v) => onItem({ org: v })} />
       <Field label={t('Position / role')} value={item.role} onChange={(v) => onItem({ role: v })} />
-      <Field label={t('Dates')} value={item.period} onChange={(v) => onItem({ period: v })} />
+      <Field label={t('Dates')} value={item.period || getItemPeriodLabel(item, t)} onChange={(v) => onItem({ period: v, startDate: '', endDate: '', current: false })} />
       <Field label={t('Location')} value={item.location} onChange={(v) => onItem({ location: v })} />
       <div className="sm:col-span-2"><RichTextEditor label={t('Content')} value={getExperienceBody(item)} onChange={(v) => onItem({ body: v, bullets: [] })} /></div>
     </div>
@@ -1038,7 +1019,8 @@ function RichTextEditor({ label, value, onChange }: {label:string;value:string |
     const ed = editorRef.current;
     if (!ed) return;
     const { url, text, editing } = linkPopup;
-    if (!url || !url.startsWith('http')) { setLinkPopup(null); return; }
+    const safeUrl = String(url ?? '').trim();
+    if (!/^https?:\/\//i.test(safeUrl)) { setLinkPopup(null); return; }
     ed.focus();
     if (savedSelRef.current) {
       const sel = window.getSelection()!;
@@ -1049,12 +1031,28 @@ function RichTextEditor({ label, value, onChange }: {label:string;value:string |
       const sel = window.getSelection()!;
       const anchor = sel?.anchorNode?.parentElement?.closest('a') || sel?.focusNode?.parentElement?.closest('a');
       if (anchor) {
-        anchor.href = url;
-        anchor.textContent = text || url;
+        anchor.href = safeUrl;
+        anchor.textContent = text || safeUrl;
       }
     } else {
-      const linkText = text || url;
-      document.execCommand('insertHTML', false, `<a href="${url}" target="_blank" rel="noopener">${linkText}</a>`);
+      const linkText = text || safeUrl;
+      const anchor = document.createElement('a');
+      anchor.href = safeUrl;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener';
+      anchor.textContent = linkText;
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+        const range = sel.getRangeAt(0);
+        range.deleteContents();
+        range.insertNode(anchor);
+        range.setStartAfter(anchor);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      } else {
+        ed.appendChild(anchor);
+      }
     }
     sync();
     savedSelRef.current = null;
@@ -1093,28 +1091,28 @@ function RichTextEditor({ label, value, onChange }: {label:string;value:string |
         </div>
         <div ref={editorRef} className="min-h-[104px] min-w-0 break-words px-2.5 py-2 text-xs leading-relaxed text-foreground focus:outline-none" role="textbox" aria-label={label} contentEditable data-placeholder={t('Enter content')} suppressContentEditableWarning onInput={sync} onBlur={sync} onPaste={paste} />
       </div>
-      {linkPopup && (
-        <div data-history-native className="fixed inset-0 z-50" onClick={() => setLinkPopup(null)}>
-          <div className="absolute left-1/2 top-1/2 flex w-72 -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-lg border border-zinc-200 bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <h4 className="text-sm font-medium text-foreground">{linkPopup.editing ? t('Edit link') : t('Insert link')}</h4>
-            <div className="flex flex-col gap-2">
-              <label className="flex flex-col gap-1">
-                <span className="text-[11px] text-muted-foreground">{t('Link URL')}</span>
-                <input className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15" placeholder="https://example.com" value={linkPopup.url} onChange={(e) => setLinkPopup({ ...linkPopup, url: e.target.value })} autoFocus onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } if (e.key === 'Escape') setLinkPopup(null); }} />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-[11px] text-muted-foreground">{t('Display text')}</span>
-                <input className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15" placeholder={t('Link text')} value={linkPopup.text} onChange={(e) => setLinkPopup({ ...linkPopup, text: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } if (e.key === 'Escape') setLinkPopup(null); }} />
-              </label>
-            </div>
-            <div className="flex items-center gap-2">
-              <button type="button" className="flex-1 rounded-md bg-primary px-3 py-2 text-xs font-medium text-white hover:bg-primary/90 transition-colors" onClick={applyLink}>{linkPopup.editing ? t('Update') : t('Insert')}</button>
-              {linkPopup.editing && <button type="button" className="flex-1 rounded-md bg-red-50 border border-red-200 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-100 transition-colors" onClick={removeLink}>{t('Remove link')}</button>}
-              <button type="button" className="flex-1 rounded-md border border-border px-3 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors" onClick={() => setLinkPopup(null)}>{t('Cancel')}</button>
-            </div>
+      <Dialog open={Boolean(linkPopup)} onOpenChange={(open) => { if (!open) setLinkPopup(null); }}>
+        <DialogContent data-history-native closeLabel={t('Close')} className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{linkPopup?.editing ? t('Edit link') : t('Insert link')}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="text-[11px] text-muted-foreground">{t('Link URL')}</span>
+              <input className="w-full min-w-0 rounded-md border border-input bg-white px-2.5 py-2 text-xs text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15" placeholder="https://example.com" value={linkPopup?.url ?? ''} onChange={(e) => setLinkPopup((current) => current ? { ...current, url: e.target.value } : current)} autoFocus onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } }} />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[11px] text-muted-foreground">{t('Display text')}</span>
+              <input className="w-full min-w-0 rounded-md border border-input bg-white px-2.5 py-2 text-xs text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15" placeholder={t('Link text')} value={linkPopup?.text ?? ''} onChange={(e) => setLinkPopup((current) => current ? { ...current, text: e.target.value } : current)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } }} />
+            </label>
           </div>
-        </div>
-      )}
+          <DialogFooter className="flex-row gap-2 sm:justify-end">
+            {linkPopup?.editing && <Button type="button" variant="destructive" size="sm" onClick={removeLink}>{t('Remove link')}</Button>}
+            <Button type="button" variant="outline" size="sm" onClick={() => setLinkPopup(null)}>{t('Cancel')}</Button>
+            <Button type="button" size="sm" onClick={applyLink}>{linkPopup?.editing ? t('Update') : t('Insert')}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -1126,61 +1124,135 @@ function Field({ label, value, onChange, placeholder, disabled }: {label:string;
 
 function ComboField({ label, value, onChange, options, hotOptions = [], listId, placeholder, disabled }: {label:string;value:string | undefined;onChange:(value:string) => void;options:string[];hotOptions?:string[];listId:string;placeholder?:string;disabled?:boolean}) {
   const { t } = useTheme();
-  const id = useId();
+  const inputId = useId();
+  const listboxId = useId();
   const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const listboxRef = useRef<HTMLDivElement | null>(null);
   const query = String(value ?? '').trim().toLowerCase();
   const matchedOptions = buildComboOptions(options, query, hotOptions);
   const filteredOptions = matchedOptions.slice(0, COMBO_OPTION_LIMIT);
+
+  useEffect(() => {
+    if (!open || activeIndex < 0) return;
+    if (activeIndex >= filteredOptions.length) setActiveIndex(filteredOptions.length ? 0 : -1);
+  }, [open, activeIndex, filteredOptions.length]);
+
+  useEffect(() => {
+    if (!open || activeIndex < 0) return;
+    const optionNode = listboxRef.current?.querySelector(`[data-option-index="${activeIndex}"]`);
+    optionNode?.scrollIntoView({ block: 'nearest' });
+  }, [open, activeIndex]);
 
   useEffect(() => {
     if (!open) return;
     const handlePointerDown = (event: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
     };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
     document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [open]);
 
+  const selectOption = (option: string) => {
+    onChange(option);
+    setOpen(false);
+    setActiveIndex(-1);
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (disabled) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (!open) {
+        setOpen(true);
+        setActiveIndex(filteredOptions.length ? 0 : -1);
+      } else if (filteredOptions.length) {
+        setActiveIndex((current) => (current + 1) % filteredOptions.length);
+      }
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!open) {
+        setOpen(true);
+        setActiveIndex(filteredOptions.length ? filteredOptions.length - 1 : -1);
+      } else if (filteredOptions.length) {
+        setActiveIndex((current) => (current <= 0 ? filteredOptions.length - 1 : current - 1));
+      }
+    } else if (event.key === 'Enter' && open && activeIndex >= 0 && filteredOptions[activeIndex]) {
+      event.preventDefault();
+      selectOption(filteredOptions[activeIndex]);
+    } else if (event.key === 'Escape' && open) {
+      event.preventDefault();
+      setOpen(false);
+      setActiveIndex(-1);
+    } else if (event.key === 'Tab' && open) {
+      setOpen(false);
+      setActiveIndex(-1);
+    }
+  };
+
   return (
     <div className="editor-field min-w-0" role="group" data-slot="field" data-disabled={disabled || undefined} ref={rootRef}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
       <div className="editor-combo relative w-full min-w-0">
         <input
-          id={id}
+          id={inputId}
           data-list-id={listId}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={open && !disabled}
+          aria-controls={open && !disabled ? listboxId : undefined}
+          aria-activedescendant={open && activeIndex >= 0 && filteredOptions[activeIndex] ? `${listboxId}-opt-${activeIndex}` : undefined}
           className="w-full min-w-0 text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 disabled:opacity-50 disabled:bg-muted"
           aria-label={label}
           value={value ?? ''}
-          onFocus={() => !disabled && setOpen(true)}
+          onFocus={() => {
+            if (!disabled) {
+              setOpen(true);
+              setActiveIndex(-1);
+            }
+          }}
           onChange={(e) => {
             onChange(e.target.value);
-            if (!disabled) setOpen(true);
+            if (!disabled) {
+              setOpen(true);
+              setActiveIndex(-1);
+            }
           }}
+          onKeyDown={handleKeyDown}
           placeholder={placeholder}
           disabled={disabled}
           autoComplete="off"
         />
         {open && !disabled && (
-          <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-md border border-zinc-200 bg-white shadow-lg">
+          <div
+            id={listboxId}
+            ref={listboxRef}
+            role="listbox"
+            aria-label={label}
+            className="absolute left-0 right-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-md border border-zinc-200 bg-white shadow-lg"
+          >
             {filteredOptions.length > 0 ? (
               <>
-                {filteredOptions.map((option) => (
+                {filteredOptions.map((option, index) => (
                   <button
                     key={option}
+                    id={`${listboxId}-opt-${index}`}
+                    data-option-index={index}
+                    role="option"
+                    aria-selected={index === activeIndex || option === value}
                     type="button"
-                    className="block w-full border-0 bg-white px-2.5 py-2 text-left text-xs text-foreground hover:bg-primary/[0.06]"
+                    tabIndex={-1}
+                    className={cn(
+                      "block w-full border-0 px-2.5 py-2 text-left text-xs text-foreground hover:bg-primary/[0.06]",
+                      index === activeIndex ? "bg-primary/[0.08]" : "bg-white"
+                    )}
+                    onMouseEnter={() => setActiveIndex(index)}
                     onMouseDown={(e) => {
                       e.preventDefault();
-                      onChange(option);
-                      setOpen(false);
+                      selectOption(option);
                     }}
                   >
                     {option}
@@ -1211,34 +1283,21 @@ function DateField({ label, value, onChange, disabled }: {label:string;value:str
   );
 }
 
-function MonthPicker({ value, onChange, showCurrent, current, currentLabel, align = 'left', onCurrentChange }: {value:string | undefined;onChange:(value:string) => void;showCurrent?:boolean;current?:boolean;currentLabel?:string;align?:'left'|'right';onCurrentChange?:(value:boolean) => void}) {
+function MonthPicker({ value, onChange, showCurrent, current, currentLabel, align = 'start', onCurrentChange }: {value:string | undefined;onChange:(value:string) => void;showCurrent?:boolean;current?:boolean;currentLabel?:string;align?:'start'|'end';onCurrentChange?:(value:boolean) => void}) {
   const { lang, t } = useTheme();
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
   const now = new Date();
-  const [viewYear, setViewYear] = useState(() => {
-    if (value) return parseInt(value.split('-')[0], 10);
-    return now.getFullYear();
-  });
   const selectedMonth = value ? parseInt(value.split('-')[1], 10) : null;
   const selectedYear = value ? parseInt(value.split('-')[0], 10) : null;
-  const months = Array.from({ length: 12 }, (_, index) => new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : 'en', { month: 'short' }).format(new Date(2024, index, 1)));
+  const [viewYear, setViewYear] = useState(() => (
+    selectedYear && Number.isFinite(selectedYear) ? selectedYear : now.getFullYear()
+  ));
+  const months = getLocalizedMonths(lang);
 
   useEffect(() => {
-    if (!open) return;
-    if (selectedYear && Number.isFinite(selectedYear)) setViewYear(selectedYear);
-    const handlePointerDown = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
+    if (open && selectedYear && Number.isFinite(selectedYear)) {
+      setViewYear(selectedYear);
+    }
   }, [open, selectedYear]);
 
   const pick = (m: number) => {
@@ -1246,11 +1305,11 @@ function MonthPicker({ value, onChange, showCurrent, current, currentLabel, alig
     setOpen(false);
   };
 
-  const displayValue = current ? t('Present') : (value ? (lang === 'zh' ? `${selectedYear}年${selectedMonth}月` : `${months[(selectedMonth || 1) - 1]} ${selectedYear}`) : '');
+  const displayValue = current ? t('Present') : formatMonthValue(value, lang);
 
   return (
-    <div className="relative min-w-0" ref={rootRef}>
-      <button type="button" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }} className={cn(
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger className={cn(
         "flex h-[37px] w-full min-w-0 items-center gap-2 rounded-md border bg-white px-2.5 py-2 text-left text-xs transition-colors",
         open ? "border-primary ring-2 ring-primary/15" : "border-input hover:border-zinc-300",
         current && "text-primary font-medium",
@@ -1258,62 +1317,138 @@ function MonthPicker({ value, onChange, showCurrent, current, currentLabel, alig
       )}>
         <Calendar size={13} className="text-muted-foreground shrink-0" />
         <span className="flex-1 truncate">{displayValue || t('Select date')}</span>
-      </button>
-      {open && (
-        <div className={cn(
-          "absolute top-full z-50 mt-1 flex w-56 max-w-[calc(100vw-3rem)] flex-col gap-2 rounded-lg border border-zinc-200 bg-white p-3 shadow-xl",
-          align === 'right' ? "right-0" : "left-0"
-        )} onClick={(e) => e.stopPropagation()}>
-          <div className="flex items-center justify-between">
-            <button type="button" className="p-1 rounded hover:bg-muted" onClick={() => setViewYear((y) => y - 1)}><ChevronLeft size={14} /></button>
-            <span className="text-xs font-semibold">{lang === 'zh' ? `${viewYear} 年` : viewYear}</span>
-            <button type="button" className="p-1 rounded hover:bg-muted" onClick={() => setViewYear((y) => y + 1)}><ChevronRight size={14} /></button>
-          </div>
-          <div className="grid grid-cols-4 gap-1">
-            {months.map((label, i) => {
-              const m = i + 1;
-              const isSelected = !current && selectedYear === viewYear && selectedMonth === m;
-              return (
-                <button key={m} type="button" onClick={() => pick(m)} className={cn(
-                  "rounded-md py-1.5 text-[11px] font-medium transition-colors",
-                  isSelected ? "bg-primary text-white" : "hover:bg-muted text-foreground"
-                )}>
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-          {showCurrent && (
-            <button type="button" onClick={() => { onCurrentChange?.(true); setOpen(false); }} className={cn(
-              "w-full rounded-md border py-1.5 text-xs font-medium transition-colors",
-              current ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted text-foreground"
-            )}>
-              {currentLabel || t('Present (current)')}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner align={align} side="bottom" sideOffset={4} collisionPadding={12} className="isolate z-50">
+          <Popover.Popup
+            data-history-native
+            className="flex max-h-[min(22rem,var(--available-height))] w-56 max-w-[calc(100vw-1.5rem)] flex-col gap-2 overflow-y-auto rounded-lg border border-zinc-200 bg-white p-3 text-foreground shadow-xl outline-none"
+          >
+            <div className="flex items-center justify-between">
+              <button type="button" aria-label={t('Previous year')} className="rounded p-1 hover:bg-muted" onClick={() => setViewYear((y) => y - 1)}><ChevronLeft size={14} /></button>
+              <span className="text-xs font-semibold">{formatYearHeading(viewYear, lang)}</span>
+              <button type="button" aria-label={t('Next year')} className="rounded p-1 hover:bg-muted" onClick={() => setViewYear((y) => y + 1)}><ChevronRight size={14} /></button>
+            </div>
+            <div className="grid grid-cols-4 gap-1">
+              {months.map((label, index) => {
+                const monthNumber = index + 1;
+                const isSelected = !current && selectedYear === viewYear && selectedMonth === monthNumber;
+                return (
+                  <button key={monthNumber} type="button" onClick={() => pick(monthNumber)} className={cn(
+                    "rounded-md py-1.5 text-[11px] font-medium transition-colors",
+                    isSelected ? "bg-primary text-white" : "hover:bg-muted text-foreground"
+                  )}>
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            {showCurrent && (
+              <button type="button" onClick={() => { onCurrentChange?.(true); setOpen(false); }} className={cn(
+                "w-full rounded-md border py-1.5 text-xs font-medium transition-colors",
+                current ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted text-foreground"
+              )}>
+                {currentLabel || t('Present (current)')}
+              </button>
+            )}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
-function PeriodPicker({ startDate, endDate, current, currentLabel, onChange }: {startDate:string | undefined;endDate:string | undefined;current?:boolean;currentLabel?:string;onChange:(value:{startDate:string;endDate:string;current:boolean})=>void}) {
+function PeriodPicker({ startDate, endDate, current, period = '', currentLabel, onChange }: {startDate:string | undefined;endDate:string | undefined;current?:boolean;period?:string;currentLabel?:string;onChange:(value:{startDate:string;endDate:string;current:boolean;period?:string})=>void}) {
   const { t } = useTheme();
+  const hasStructured = Boolean(startDate || endDate);
+  const [preferPicker, setPreferPicker] = useState(false);
+  useEffect(() => {
+    if (period && !hasStructured) setPreferPicker(false);
+  }, [period, hasStructured]);
+  const showRawPeriod = !hasStructured && Boolean(period) && !preferPicker;
   const invalid = !current && startDate && endDate && startDate > endDate;
+
+  if (showRawPeriod) {
+    return (
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <Field
+              label={t('Dates')}
+              value={period}
+              onChange={(value) => onChange({ startDate: '', endDate: '', current: false, period: value })}
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-[37px] shrink-0 text-xs"
+            onClick={() => setPreferPicker(true)}
+          >
+            {t('Use month picker')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div className="grid grid-cols-2 gap-2">
         <div className="editor-field min-w-0">
           <span className="text-[11px] font-normal text-muted-foreground">{t('Start date')}</span>
-          <MonthPicker align="left" value={startDate} onChange={(v) => onChange({ startDate: v, endDate: endDate || '', current: !!current })} />
+          <MonthPicker align="start" value={startDate} onChange={(v) => onChange({ startDate: v, endDate: endDate || '', current: !!current, period: '' })} />
         </div>
         <div className="editor-field min-w-0">
           <span className="text-[11px] font-normal text-muted-foreground">{t('End date')}</span>
-          <MonthPicker align="right" value={endDate} onChange={(v) => onChange({ startDate: startDate || '', endDate: v, current: false })} showCurrent current={current} currentLabel={currentLabel} onCurrentChange={(c) => onChange({ startDate: startDate || '', endDate: '', current: c })} />
+          <MonthPicker align="end" value={endDate} onChange={(v) => onChange({ startDate: startDate || '', endDate: v, current: false, period: '' })} showCurrent current={current} currentLabel={currentLabel} onCurrentChange={(c) => onChange({ startDate: startDate || '', endDate: '', current: c, period: '' })} />
         </div>
       </div>
       {invalid && <p className="text-[11px] text-red-500">{t('Start date cannot be after end date')}</p>}
     </div>
+  );
+}
+
+function SkillsTextArea({ label, itemKey, values, onChange }: {label:string;itemKey:string;values:string[] | undefined;onChange:(values:string[]) => void}) {
+  const normalizedIncoming = (values ?? []).join('\n');
+  const [draft, setDraft] = useState(normalizedIncoming);
+  const lastPublishedRef = useRef(normalizedIncoming);
+  const lastItemKeyRef = useRef(itemKey);
+
+  useEffect(() => {
+    if (lastItemKeyRef.current !== itemKey || normalizedIncoming !== lastPublishedRef.current) {
+      lastItemKeyRef.current = itemKey;
+      lastPublishedRef.current = normalizedIncoming;
+      setDraft(normalizedIncoming);
+    }
+  }, [itemKey, normalizedIncoming]);
+
+  return (
+    <label className="editor-field min-w-0">
+      <span className="text-[11px] font-normal text-muted-foreground">{label}</span>
+      <textarea
+        className="min-h-[72px] w-full min-w-0 resize-y rounded-md border border-input bg-white px-2.5 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
+        aria-label={label}
+        value={draft}
+        rows={3}
+        onChange={(event) => {
+          const nextDraft = event.target.value;
+          setDraft(nextDraft);
+          const nextValues = normalizeLines(nextDraft);
+          const nextNormalized = nextValues.join('\n');
+          if (nextNormalized !== lastPublishedRef.current) {
+            lastPublishedRef.current = nextNormalized;
+            onChange(nextValues);
+          }
+        }}
+        onBlur={() => {
+          const cleaned = normalizeLines(draft).join('\n');
+          lastPublishedRef.current = cleaned;
+          setDraft(cleaned);
+        }}
+      />
+    </label>
   );
 }
 
@@ -1326,27 +1461,27 @@ function TextArea({ label, value, onChange }: {label:string;value:string | undef
   );
 }
 
-function ModuleManager({ resume, onClose, onAddSection, onSection, onMoveSection, onDeleteSection }: {resume:Resume;onClose?:() => void;onAddSection:(type?:SectionType) => void;onSection:(id:string,patch:Partial<ResumeSectionData>) => void;onMoveSection:(id:string,direction:number) => void;onDeleteSection:(id:string) => void}) {
+function ModuleManager({ open, resume, onOpenChange, onAddSection, onSection, onMoveSection, onDeleteSection }: {open:boolean;resume:Resume;onOpenChange:(open:boolean) => void;onAddSection:(type?:SectionType) => void;onSection:(id:string,patch:Partial<ResumeSectionData>) => void;onMoveSection:(id:string,direction:number) => void;onDeleteSection:(id:string) => void}) {
   const { lang, t } = useTheme();
   return (
-    <div className="fixed inset-0 z-50 bg-foreground/30" onClick={onClose}>
-      <aside className="absolute right-0 top-0 h-full w-80 bg-card border-l border-border flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
-        <header className="flex items-center justify-between px-4 py-3 border-b border-border">
-          <div><h2 className="text-sm font-semibold text-foreground">{t('Manage sections')}</h2><p className="text-xs text-muted-foreground">{t('Show, reorder, remove, or add resume sections.')}</p></div>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose}><X size={16} /></Button>
-        </header>
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" closeLabel={t('Close')} className="flex w-80 max-w-[90vw] flex-col gap-0 overflow-hidden bg-card p-0">
+        <SheetHeader className="border-b border-border px-4 py-3 pr-12">
+          <SheetTitle className="text-sm font-semibold text-foreground">{t('Manage sections')}</SheetTitle>
+          <SheetDescription className="text-xs text-muted-foreground">{t('Show, reorder, remove, or add resume sections.')}</SheetDescription>
+        </SheetHeader>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
           <div className="flex flex-col gap-2">
             <h3 className="text-xs font-medium text-muted-foreground">{t('Added')}</h3>
-            {resume.sections.map((s, i) => (
-              <div key={s.id} className="flex items-center gap-2 p-2 rounded-md border border-border">
-                <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
-                  <input type="checkbox" className="rounded" checked={s.visible} onChange={(e) => onSection(s.id, { visible: e.target.checked })} />
-                  <span className="text-xs text-foreground truncate">{s.label}</span>
+            {resume.sections.map((section, index) => (
+              <div key={section.id} className="flex items-center gap-2 rounded-md border border-border p-2">
+                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                  <input type="checkbox" className="rounded" checked={section.visible} onChange={(e) => onSection(section.id, { visible: e.target.checked })} />
+                  <span className="truncate text-xs text-foreground">{section.label}</span>
                 </label>
-                <button className="p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30" onClick={() => onMoveSection(s.id, -1)} disabled={i === 0}><MoveUp size={13} /></button>
-                <button className="p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30" onClick={() => onMoveSection(s.id, 1)} disabled={i === resume.sections.length - 1}><MoveDown size={13} /></button>
-                <button className="p-0.5 text-muted-foreground hover:text-destructive" onClick={() => onDeleteSection(s.id)}><Trash2 size={13} /></button>
+                <button type="button" aria-label={t('Move section up')} title={t('Move section up')} className="p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30" onClick={() => onMoveSection(section.id, -1)} disabled={index === 0}><MoveUp size={13} /></button>
+                <button type="button" aria-label={t('Move section down')} title={t('Move section down')} className="p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30" onClick={() => onMoveSection(section.id, 1)} disabled={index === resume.sections.length - 1}><MoveDown size={13} /></button>
+                <button type="button" aria-label={t('Delete section')} title={t('Delete section')} className="p-0.5 text-muted-foreground hover:text-destructive" onClick={() => onDeleteSection(section.id)}><Trash2 size={13} /></button>
               </div>
             ))}
           </div>
@@ -1355,13 +1490,13 @@ function ModuleManager({ resume, onClose, onAddSection, onSection, onMoveSection
             <div className="grid grid-cols-2 gap-2">
               {(Object.entries(SECTION_TEMPLATES) as [SectionType, (typeof SECTION_TEMPLATES)[SectionType]][]).map(([type, tpl]) => {
                 const Icon = iconMap[tpl.icon] ?? PlusCircle;
-                return <button key={type} className="flex items-center gap-1.5 p-2 rounded-md border border-border text-xs text-foreground hover:bg-muted" onClick={() => onAddSection(type)}><Icon size={14} />{getSectionCopy(type, lang).label}</button>;
+                return <button type="button" key={type} className="flex items-center gap-1.5 rounded-md border border-border p-2 text-xs text-foreground hover:bg-muted" onClick={() => onAddSection(type)}><Icon size={14} />{getSectionCopy(type, lang).label}</button>;
               })}
             </div>
           </div>
         </div>
-      </aside>
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 

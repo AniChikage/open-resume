@@ -1,4 +1,5 @@
 import { buildBlankResume, DEFAULT_SETTINGS, FONT_OPTIONS, RESUME_TEMPLATES, getSectionCopy } from '../data.ts';
+import { isOngoingPeriodToken, parsePeriodText } from './period.ts';
 import type { EditorDocument, ResumeItem, ResumeSection, SectionType } from '../types.ts';
 
 export const MAX_TRANSFER_BYTES = 25 * 1024 * 1024;
@@ -136,12 +137,11 @@ export function resumeFromText(source: string, filename: string, lang = 'en'): E
     else {
       // Keep source order and every line; the editor lets the user split multiple roles afterwards.
       const first = content[0];
-      const period = content.find((line) => /(?:19|20)\d{2}.*(?:[-–—~至]|present|至今)/i.test(line)) || '';
-      const dates = [...period.matchAll(/((?:19|20)\d{2})(?:[.\-/年]\s*(\d{1,2}))?/g)];
-      const month = (index: number, end = false) => dates[index] ? `${dates[index][1]}-${String(dates[index][2] ? Number(dates[index][2]) : end ? 12 : 1).padStart(2, '0')}` : '';
-      const current = /present|current|ongoing|至今|现在|目前/i.test(period);
+      const period = content.find((line) => /(?:19|20)\d{2}.*(?:[-–—~至]|present|current|ongoing|至今|現在|현재|présent|настоящее)/i.test(line)) || '';
+      const parsedPeriod = parsePeriodText(period);
+      const current = parsedPeriod.current || isOngoingPeriodToken(period);
       const details = content.slice(1).filter((line) => line !== period);
-      items = [{ id: crypto.randomUUID(), ...(type === 'education' ? { school: first } : type === 'awards' ? { title: first, meta: period, description: details.join('\n') } : { org: first, title: first }), period, startDate: month(0), endDate: current ? '' : month(1, true), current, body: body(details) }];
+      items = [{ id: crypto.randomUUID(), ...(type === 'education' ? { school: first } : type === 'awards' ? { title: first, meta: period, description: details.join('\n') } : { org: first, title: first }), period, startDate: parsedPeriod.startDate, endDate: parsedPeriod.endDate, current, body: body(details) }];
     }
     return { id: crypto.randomUUID(), type, label, visible: true, items };
   });

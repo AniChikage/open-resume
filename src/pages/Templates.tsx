@@ -43,11 +43,14 @@ const FILTER_GROUPS = [
   { label: 'Role', items: ['产品经理', '程序员', '设计师', '市场营销', '数据分析', '销售'] },
 ];
 
-function templateText(template: ResumeTemplate) {
+function templateText(template: ResumeTemplate, lang: string) {
   return [
     template.label.zh, template.label.en, template.description.zh, template.description.en,
+    template.label[lang], template.description[lang],
     template.language, localizeTemplateLanguage(template.language),
+    localizeTemplateLanguage(template.language, lang),
     ...template.tags, ...template.tags.map((tag) => localizeTemplateTag(tag)),
+    ...template.tags.map((tag) => localizeTemplateTag(tag, lang)),
   ].join(' ').toLowerCase();
 }
 
@@ -182,14 +185,14 @@ export default function Templates() {
   const filteredTemplates = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
     const list = RESUME_TEMPLATES.filter((template) => {
-      const haystack = templateText(template);
+      const haystack = templateText(template, lang);
       if (query && !haystack.includes(query)) return false;
       return selectedTags.every((tag) => haystack.includes(tag.toLowerCase()));
     });
     if (sort === 'popular') return [...list].sort((a, b) => b.usage - a.usage);
     if (sort === 'newest') return [...list].reverse();
     return [...list].sort((a, b) => Number(Boolean(b.free)) - Number(Boolean(a.free)));
-  }, [searchTerm, selectedTags, sort]);
+  }, [lang, searchTerm, selectedTags, sort]);
 
   const totalPages = Math.max(1, Math.ceil(filteredTemplates.length / PAGE_SIZE));
   const pageTemplates = filteredTemplates.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
